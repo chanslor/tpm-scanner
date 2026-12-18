@@ -412,14 +412,23 @@ private:
     tft.drawFastVLine(TFT_GRAPH_LEFT - 2, TFT_GRAPH_TOP, TFT_GRAPH_HEIGHT + 5, TFT_WHITE);
     tft.drawFastHLine(TFT_GRAPH_LEFT - 2, TFT_GRAPH_BOTTOM + 2, TFT_GRAPH_WIDTH + 5, TFT_WHITE);
 
-    // X-axis labels (PSI)
+    // X-axis tick marks: every 1 PSI (short), every 5 PSI (medium), every 10 PSI (long)
+    for (int psi = PSI_MIN; psi <= PSI_MAX; psi++) {
+      int x = TFT_GRAPH_LEFT + ((psi - PSI_MIN) * TFT_GRAPH_WIDTH) / (PSI_BINS - 1);
+      int len = (psi % 10 == 0) ? 8 : (psi % 5 == 0) ? 6 : 3;
+      tft.drawFastVLine(x, TFT_GRAPH_BOTTOM + 3, len, TFT_WHITE);
+    }
+
+    // X-axis labels every 10 PSI (20, 30, 40, 50)
     tft.setTextSize(2);
     tft.setTextColor(TFT_WHITE, COLOR_BG);
     tft.setTextDatum(TC_DATUM);
-    tft.drawString(String(PSI_MIN), TFT_GRAPH_LEFT, TFT_GRAPH_BOTTOM + 10);
-    tft.drawString(String((PSI_MIN + PSI_MAX) / 2), TFT_GRAPH_LEFT + TFT_GRAPH_WIDTH / 2, TFT_GRAPH_BOTTOM + 10);
-    tft.drawString(String(PSI_MAX), TFT_GRAPH_RIGHT, TFT_GRAPH_BOTTOM + 10);
-    tft.drawString("PSI", TFT_GRAPH_LEFT + TFT_GRAPH_WIDTH / 2, TFT_GRAPH_BOTTOM + 30);
+    for (int psi = PSI_MIN; psi <= PSI_MAX; psi += 10) {
+      int x = TFT_GRAPH_LEFT + ((psi - PSI_MIN) * TFT_GRAPH_WIDTH) / (PSI_BINS - 1);
+      tft.drawString(String(psi), x, TFT_GRAPH_BOTTOM + 13);
+    }
+    tft.setTextSize(1);
+    tft.drawString("PSI", TFT_GRAPH_LEFT + TFT_GRAPH_WIDTH / 2, TFT_GRAPH_BOTTOM + 31);
 
     // Draw scatter dots from histogram
     uint8_t* histogram = decoder.getHistogram();
@@ -735,12 +744,11 @@ private:
 
     // X-axis labels
     oled.setTextSize(1);
-    oled.setCursor(GRAPH_LEFT - 2, 56);
-    oled.print(PSI_MIN);
-    oled.setCursor(GRAPH_LEFT + GRAPH_WIDTH/2 - 6, 56);
-    oled.print((PSI_MIN + PSI_MAX) / 2);
-    oled.setCursor(GRAPH_RIGHT - 8, 56);
-    oled.print(PSI_MAX);
+    for (int psi = PSI_MIN; psi <= PSI_MAX; psi += 10) {
+      int x = GRAPH_LEFT + ((psi - PSI_MIN) * GRAPH_WIDTH) / (PSI_BINS - 1);
+      oled.setCursor(x - 5, 56);
+      oled.print(psi);
+    }
 
     // Draw scatter dots
     uint8_t* histogram = decoder.getHistogram();

@@ -110,7 +110,7 @@ See "Touch Troubleshooting History" section below for full details of what was t
 - **Manchester Decoding** - Decodes Manchester-encoded sensor data
 - **Scatter Plot Display** - Real-time PSI distribution visualization
   - Yellow zone (top 16px): Unique sensor count + total readings
-  - Blue zone (bottom 48px): PSI scatter plot (20-60 PSI)
+  - Blue zone (bottom 48px): PSI scatter plot (20-50 PSI)
 - **Visual Traffic Monitor** - Watch tire pressures from passing cars build up
 - **Sensor Tracking** - Tracks up to 20 unique sensors
 - **Multi-Protocol Support** - Toyota, Schrader, and Generic decoders
@@ -296,7 +296,7 @@ Press **BOOT button** (GPIO 0) to cycle through 3 modes:
 │ │        ▪▪▪▪▪▪                │
 │ │       ▪▪▪▪▪▪▪▪               │  ← PSI distribution
 │ ├──────────────────────────────│
-│ 20         40         60       │  ← PSI scale
+│ 20    30    40    50           │  ← PSI scale
 └────────────────────────────────┘
 ```
 
@@ -407,11 +407,11 @@ CC1101 Radio (315 MHz, 2-FSK)
 │ │       ▪▪▪▪▪▪▪▪▪▪             │     Dots stack as readings
 │ │      ▪▪▪▪▪▪▪▪▪▪▪▪            │     accumulate at each PSI
 │ ├──────────────────────────────│
-│ 20         40         60       │  ← X-axis: PSI (20-60)
+│ 20    30    40    50           │  ← X-axis: PSI (20-50)
 └────────────────────────────────┘
 ```
 
-- **X-axis**: Tire pressure 20-60 PSI (configurable via PSI_MIN/PSI_MAX)
+- **X-axis**: Tire pressure 20-50 PSI (configurable via PSI_MIN/PSI_MAX)
 - **Y-axis**: Count of readings at that pressure
 - **Dots**: 2x2 pixels, stacked vertically
 - Most readings cluster around 30-35 PSI (properly inflated passenger cars)
@@ -603,12 +603,12 @@ Press the **BOOT button** (GPIO 0) to cycle through 3 display modes:
 │ │        ▪▪▪▪▪▪                │
 │ │       ▪▪▪▪▪▪▪▪               │  ← PSI distribution
 │ ├──────────────────────────────│
-│ 20         40         60       │  ← PSI scale
+│ 20    30    40    50           │  ← PSI scale
 └────────────────────────────────┘
 ```
 
 - **Yellow zone**: Two large numbers - unique sensors (left) and total readings (right)
-- **Blue zone**: Histogram where X = PSI (20-60), dots stack up as counts increase
+- **Blue zone**: Histogram where X = PSI (20-50), dots stack up as counts increase
 - Perfect for visualizing "RF traffic" while driving
 
 ### Mode 2: Sensor List
@@ -708,6 +708,6 @@ tpm-scanner/
 | Compile Time | ~30-45 seconds |
 | Display Update | 500ms (DISPLAY_UPDATE_MS) |
 | SPI Timeout | 100ms (SPI_TIMEOUT_MS) |
-| PSI Range | 20-60 (PSI_MIN/PSI_MAX) |
+| PSI Range | 20-50 (PSI_MIN/PSI_MAX) |
 | Button Debounce | 250ms (BUTTON_DEBOUNCE_MS) |
 | Touch Controller | DISABLED (hardware defect) |

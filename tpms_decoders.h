@@ -34,8 +34,8 @@
 
 // Pressure histogram for scatter plot
 #define PSI_MIN 20
-#define PSI_MAX 60
-#define PSI_BINS (PSI_MAX - PSI_MIN + 1)  // 41 bins (20-60 PSI)
+#define PSI_MAX 50
+#define PSI_BINS (PSI_MAX - PSI_MIN + 1)  // 31 bins (20-50 PSI)
 
 // Histogram decay settings (prevents bars from maxing out over long runs)
 #define HISTOGRAM_DECAY_INTERVAL_MS 300000  // Decay every 5 minutes

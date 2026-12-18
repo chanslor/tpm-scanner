@@ -47,10 +47,17 @@ compile() {
 
     mkdir -p "${BUILD_DIR}"
 
+    # Force TFT_eSPI to use THIS project's User_Setup.h (ILI9488 on HSPI),
+    # regardless of what the shared library's User_Setup_Select.h points to
+    # (other projects may switch it to a different display, e.g. 3248S035C).
+    TFT_FLAGS="-DUSER_SETUP_LOADED -include ${SKETCH_DIR}/User_Setup.h"
+
     arduino-cli compile \
         --fqbn "${BOARD_FQBN}" \
         --build-path "${BUILD_DIR}" \
         --warnings default \
+        --build-property "compiler.cpp.extra_flags=${TFT_FLAGS}" \
+        --build-property "compiler.c.extra_flags=${TFT_FLAGS}" \
         "${SKETCH_DIR}"
 
     echo ""

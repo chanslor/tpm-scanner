@@ -22,7 +22,7 @@ Here's what a 20-minute morning commute looks like - 141 unique tire sensors det
 
 ![Morning Commute Distribution](morning-commute-distribution.jpg)
 
-The scatter plot shows tire pressure distribution (20-60 PSI). Notice the two peaks:
+The scatter plot shows tire pressure distribution (20-50 PSI). Notice the two peaks:
 - **~32-36 PSI** - Passenger cars (properly inflated)
 - **~42-48 PSI** - Trucks and SUVs (higher pressure)
 
@@ -141,7 +141,7 @@ Press the **BOOT button** (GPIO 0) to cycle through modes:
 │ │        ▪▪▪▪▪▪                │
 │ │       ▪▪▪▪▪▪▪▪               │  ← PSI distribution
 │ ├──────────────────────────────│
-│ 20         40         60       │
+│ 20    30    40    50           │
 └────────────────────────────────┘
 ```
 
@@ -208,7 +208,7 @@ Press the **BOOT button** (GPIO 0) to cycle through modes:
 | Modulation | 2-FSK, 19.2 kbps |
 | Bandwidth | 135 kHz |
 | Sync Word | 0x001A |
-| PSI Range | 20-60 (configurable) |
+| PSI Range | 20-50 (configurable) |
 | Temp Range | -10°C to 60°C |
 | RSSI Filter | > -115 dBm |
 
