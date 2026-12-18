@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TPMS Scanner</title>
+<style>
+  :root {
+    --bg: #0b0d11;
+    --panel: #161a21;
+    --panel-2: #1c2129;
+    --line: #2a303a;
+    --text: #e6e8ec;
+    --muted: #8c94a0;
+    --accent: #5abee6;
+    --green: #48c878;
+    --amber: #f0b43c;
+    --red: #eb5a50;
+    --band: rgba(72, 200, 120, 0.12);
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* Layout */
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+  header.top {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(22, 26, 33, 0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  header.top .wrap { display: flex; align-items: center; gap: 24px; height: 52px; }
+  .brand { font-weight: 700; letter-spacing: .2px; white-space: nowrap; }
+  .brand .dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--green); margin: 0 8px 1px 10px;
+    animation: blink 1s steps(1) infinite;
+  }
+  .brand .freq { color: var(--accent); font-weight: 500; font-size: 14px; }
+  @keyframes blink { 50% { opacity: 0; } }
+  nav { display: flex; gap: 18px; overflow-x: auto; font-size: 14px; }
+  nav a { color: var(--muted); white-space: nowrap; }
+  nav a:hover { color: var(--text); text-decoration: none; }
+
+  /* Hero */
+  .hero { padding: 56px 0 24px; }
+  .hero h1 { font-size: 44px; line-height: 1.1; margin: 0 0 12px; letter-spacing: -0.5px; }
+  .hero .tag { font-size: 20px; color: var(--accent); margin: 0 0 16px; font-weight: 500; }
+  .hero p { color: var(--muted); max-width: 680px; margin: 0; font-size: 17px; }
+  .pill {
+    display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .6px;
+    text-transform: uppercase; color: var(--green);
+    border: 1px solid rgba(72, 200, 120, .35); background: rgba(72, 200, 120, .08);
+    padding: 3px 10px; border-radius: 999px; margin-bottom: 18px;
+  }
+
+  /* Sections */
+  section { padding: 36px 0 8px; border-top: 1px solid var(--line); margin-top: 36px; }
+  section:first-of-type { border-top: 0; margin-top: 0; }
+  h2 { font-size: 26px; margin: 0 0 16px; letter-spacing: -0.2px; }
+  h3 { font-size: 18px; margin: 28px 0 10px; color: var(--text); }
+  p { margin: 0 0 14px; }
+  .muted { color: var(--muted); }
+  strong { color: #fff; }
+
+  /* Figures */
+  figure { margin: 24px 0; }
+  figure img {
+    width: 100%; display: block; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--panel);
+  }
+  figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; text-align: center; }
+  .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .gallery figure { margin: 0; }
+  @media (max-width: 720px) { .gallery { grid-template-columns: 1fr; } .hero h1 { font-size: 34px; } }
+
+  /* Cards */
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px;
+  }
+  .card h4 { margin: 0 0 6px; font-size: 15px; }
+  .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  .card .k { font-size: 12px; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); }
+  .card .v { font-size: 28px; font-weight: 700; line-height: 1.2; }
+
+  /* Callouts */
+  .callout {
+    border-left: 3px solid var(--accent); background: var(--panel);
+    padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 16px 0;
+  }
+  .callout.warn { border-left-color: var(--amber); }
+  .callout.ok { border-left-color: var(--green); }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 15px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12.5px; letter-spacing: .6px; text-transform: uppercase; }
+  tr:last-child td { border-bottom: 0; }
+  td code, li code, p code { font-family: var(--mono); font-size: 13.5px; background: var(--panel-2); padding: 1px 6px; border-radius: 5px; color: var(--text); }
+  .total { text-align: right; font-weight: 700; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; vertical-align: middle; border: 1px solid rgba(255,255,255,.25); }
+
+  /* Code */
+  pre {
+    font-family: var(--mono); font-size: 13.5px; line-height: 1.5;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px 16px; overflow-x: auto; margin: 10px 0 18px; color: #cfd5de;
+  }
+  ol.steps { padding-left: 22px; }
+  ol.steps li { margin-bottom: 10px; }
+  ol.steps pre { margin: 8px 0 4px; }
+
+  /* Peaks */
+  .peaks { display: flex; gap: 16px; flex-wrap: wrap; margin: 8px 0 4px; }
+  .peak { flex: 1 1 220px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; }
+  .peak .range { font-size: 24px; font-weight: 700; }
+  .peak.cars .range { color: var(--green); }
+  .peak.trucks .range { color: var(--amber); }
+
+  /* Mode tabs */
+  .modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; }
+  .mode { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .mode .bar {
+    background: #1b1f27; border-bottom: 1px solid var(--line);
+    padding: 8px 14px; font-size: 12px; letter-spacing: .8px; color: var(--muted);
+    display: flex; gap: 14px;
+  }
+  .mode .bar span.on { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); padding-bottom: 2px; }
+  .mode .body { padding: 14px 16px; }
+  .mode h4 { margin: 0 0 6px; font-size: 16px; }
+  .mode ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14.5px; }
+
+  /* Flow */
+  .flow { display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap; margin: 12px 0 20px; }
+  .flow .node {
+    flex: 1 1 150px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 14px; text-align: center;
+  }
+  .flow .node b { display: block; }
+  .flow .node small { color: var(--muted); }
+  .flow .arrow { align-self: center; color: var(--accent); font-size: 20px; }
+  @media (max-width: 720px) { .flow .arrow { transform: rotate(90deg); flex-basis: 100%; text-align: center; } }
+
+  ul.checklist { list-style: none; padding-left: 0; }
+  ul.checklist li::before { content: "☐"; color: var(--muted); margin-right: 10px; }
+
+  footer { border-top: 1px solid var(--line); margin-top: 48px; padding: 28px 0 48px; color: var(--muted); font-size: 14px; text-align: center; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand">TPMS Scanner<span class="dot"></span><span class="freq">315 MHz</span></div>
+    <nav>
+      <a href="#about">About</a>
+      <a href="#results">Results</a>
+      <a href="#features">Features</a>
+      <a href="#hardware">Hardware</a>
+      <a href="#quickstart">Quick Start</a>
+      <a href="#modes">Display</a>
+      <a href="#how">How it Works</a>
+      <a href="#specs">Specs</a>
+      <a href="#troubleshooting">Troubleshooting</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div class="hero">
+    <span class="pill">Passive receiver · ESP32 + CC1101</span>
+    <h1>TPMS Scanner</h1>
+    <p class="tag">See the invisible RF aura of traffic around you.</p>
+    <p>A passive 315 MHz receiver that detects tire pressure sensor broadcasts from passing vehicles
+      and visualizes them in real time. Watch tire pressures stack up on a scatter plot as cars drive by
+      during your morning commute.</p>
+  </div>
+
+  <figure>
+    <img src="new-design.JPG" alt="TPMS Scanner showing the modern UI: stats row, auto-scaling dot plot and shaded normal band">
+    <figcaption>Current modern UI: stats row (sensors, readings, last, median), auto-scaling dot plot, and shaded 30–36 PSI normal band</figcaption>
+  </figure>
+
+  <div class="gallery">
+    <figure>
+      <img src="larger-display.jpg" alt="TPMS Scanner with 3.5 inch TFT display, classic UI">
+      <figcaption>3.5" color TFT build (480×320), classic UI</figcaption>
+    </figure>
+    <figure>
+      <img src="project.jpg" alt="Original TPMS Scanner with 0.96 inch OLED display">
+      <figcaption>Original build with 0.96" OLED display</figcaption>
+    </figure>
+  </div>
+
+  <section id="about">
+    <h2>What is this?</h2>
+    <p>Every vehicle on the road in North America has four tiny radio transmitters in its tires. These
+      <strong>TPMS sensors</strong> broadcast tire pressure and temperature every 30–60 seconds on 315 MHz.
+      This project captures those invisible signals and turns them into a visual display.</p>
+    <div class="callout ok"><strong>This is a passive receiver only</strong>: it does not transmit anything or interfere with vehicles.</div>
+  </section>
+
+  <section id="results">
+    <h2>Real-World Results</h2>
+    <p>Here's what a 20-minute morning commute looks like: <strong>141 unique tire sensors</strong> detected from passing traffic.</p>
+    <figure>
+      <img src="morning-commute-distribution.jpg" alt="PSI distribution from a 20-minute morning commute">
+      <figcaption>Morning commute PSI distribution</figcaption>
+    </figure>
+    <p>The scatter plot shows tire pressure distribution (20–50 PSI). Notice the two peaks:</p>
+    <div class="peaks">
+      <div class="peak cars"><div class="range">~32–36 PSI</div><div class="muted">Passenger cars (properly inflated)</div></div>
+      <div class="peak trucks"><div class="range">~42–48 PSI</div><div class="muted">Trucks and SUVs (higher pressure)</div></div>
+    </div>
+  </section>
+
+  <section id="features">
+    <h2>Features</h2>
+    <div class="grid">
+      <div class="card"><h4>315 MHz TPMS reception</h4><p>North American frequency (USA, Canada, Mexico), 2-FSK at 19.2 kbps.</p></div>
+      <div class="card"><h4>Multi-protocol decoding</h4><p>Toyota, Schrader, and generic aftermarket sensors.</p></div>
+      <div class="card"><h4>3 display modes</h4><p>Press the BOOT button to cycle Plot, Sensors, and Stats.</p></div>
+      <div class="card"><h4>Auto-scaling plot</h4><p>1 dot = 1, 2, 5, 10, 20 or 50 readings, so a busy commute never flattens out.</p></div>
+      <div class="card"><h4>Flicker-free updates</h4><p>Only values that changed are repainted, every 500 ms.</p></div>
+      <div class="card"><h4>Tracks 20 sensors</h4><p>Active sensors time out after 5 minutes without a reading.</p></div>
+      <div class="card"><h4>Histogram decay</h4><p>Columns shrink 3% every 5 minutes on long runs, leaving a “ghost” of past readings.</p></div>
+      <div class="card"><h4>Classic look kept</h4><p>Uncomment <code>UI_STYLE_CLASSIC</code> in <code>display.h</code> to restore the original UI.</p></div>
+    </div>
+  </section>
+
+  <section id="hardware">
+    <h2>Hardware</h2>
+
+    <h3>Option 1: 3.5" TFT Display (recommended)</h3>
+    <table>
+      <tr><th>Component</th><th>Description</th><th>~Cost</th></tr>
+      <tr><td>ESP32 DevKit</td><td>30-pin development board</td><td>$8</td></tr>
+      <tr><td>CC1101 Module</td><td>315 MHz RF transceiver + antenna</td><td>$5</td></tr>
+      <tr><td>3.5" TFT LCD</td><td>ILI9488 480×320 SPI display</td><td>$12</td></tr>
+      <tr><td>Jumper Wires</td><td>For connections</td><td>$2</td></tr>
+      <tr><td colspan="2" class="total">Total</td><td><strong>~$27</strong></td></tr>
+    </table>
+
+    <h3>Option 2: 0.96" OLED Display (compact)</h3>
+    <table>
+      <tr><th>Component</th><th>Description</th><th>~Cost</th></tr>
+      <tr><td>ESP32 DevKit</td><td>30-pin development board</td><td>$8</td></tr>
+      <tr><td>CC1101 Module</td><td>315 MHz RF transceiver + antenna</td><td>$5</td></tr>
+      <tr><td>0.96" OLED</td><td>SSD1306 128×64 I2C display</td><td>$4</td></tr>
+      <tr><td>Jumper Wires</td><td>For connections</td><td>$2</td></tr>
+      <tr><td colspan="2" class="total">Total</td><td><strong>~$19</strong></td></tr>
+    </table>
+
+    <h3>Wiring</h3>
+    <div class="callout warn">Power the CC1101 and displays from <strong>3V3, not 5V</strong>.</div>
+
+    <div class="grid">
+      <div>
+        <p><strong>CC1101 radio</strong> <span class="muted">(both options, VSPI)</span></p>
+        <table>
+          <tr><th>CC1101</th><th>ESP32</th></tr>
+          <tr><td>GND</td><td>GND</td></tr>
+          <tr><td>VCC</td><td>3V3</td></tr>
+          <tr><td>GDO0</td><td>GPIO 21</td></tr>
+          <tr><td>CSN</td><td>GPIO 5</td></tr>
+          <tr><td>SCK</td><td>GPIO 18</td></tr>
+          <tr><td>MOSI</td><td>GPIO 23</td></tr>
+          <tr><td>MISO</td><td>GPIO 19</td></tr>
+        </table>
+      </div>
+      <div>
+        <p><strong>3.5" TFT display</strong> <span class="muted">(HSPI)</span></p>
+        <table>
+          <tr><th>TFT</th><th>ESP32</th><th>Wire</th></tr>
+          <tr><td>VCC</td><td>3V3</td><td><span class="swatch" style="background:#d33"></span>Red</td></tr>
+          <tr><td>GND</td><td>GND</td><td><span class="swatch" style="background:#111"></span>Black</td></tr>
+          <tr><td>SCLK</td><td>GPIO 14</td><td><span class="swatch" style="background:#2a2"></span>Green</td></tr>
+          <tr><td>MISO</td><td>GPIO 12</td><td><span class="swatch" style="background:#93c"></span>Purple</td></tr>
+          <tr><td>MOSI</td><td>GPIO 13</td><td><span class="swatch" style="background:#fff"></span>White</td></tr>
+          <tr><td>CS</td><td>GPIO 15</td><td><span class="swatch" style="background:#d33"></span>Red</td></tr>
+          <tr><td>DC</td><td>GPIO 2</td><td><span class="swatch" style="background:#ee2"></span>Yellow</td></tr>
+          <tr><td>RST</td><td>GPIO 4</td><td><span class="swatch" style="background:#f80"></span>Orange</td></tr>
+          <tr><td>LED/BL</td><td>GPIO 22</td><td><span class="swatch" style="background:#36f"></span>Blue</td></tr>
+        </table>
+      </div>
+      <div>
+        <p><strong>0.96" OLED display</strong> <span class="muted">(I2C)</span></p>
+        <table>
+          <tr><th>OLED</th><th>ESP32</th></tr>
+          <tr><td>VCC</td><td>3V3</td></tr>
+          <tr><td>GND</td><td>GND</td></tr>
+          <tr><td>SDA</td><td>GPIO 4</td></tr>
+          <tr><td>SCL</td><td>GPIO 22</td></tr>
+        </table>
+      </div>
+    </div>
+    <p class="muted">The TFT uses HSPI, separate from the CC1101's VSPI, so both run at the same time. See <a href="WIRING.md">WIRING.md</a> for step-by-step instructions.</p>
+  </section>
+
+  <section id="quickstart">
+    <h2>Quick Start</h2>
+    <ol class="steps">
+      <li><strong>Clone and enter the directory</strong>
+        <pre>git clone &lt;repo-url&gt;
+cd tpm-scanner</pre></li>
+      <li><strong>Install Arduino libraries</strong>
+        <pre>./deploy.sh libs</pre></li>
+      <li><strong>Compile and upload</strong> <span class="muted">(uses the project's own <code>User_Setup.h</code> for TFT_eSPI)</span>
+        <pre>./deploy.sh</pre></li>
+      <li><strong>Monitor serial output</strong> <span class="muted">(optional)</span>
+        <pre>./deploy.sh monitor</pre></li>
+      <li><strong>Go near some cars!</strong> TPMS sensors transmit every 30–60 seconds when stationary, more often when driving.</li>
+    </ol>
+  </section>
+
+  <section id="modes">
+    <h2>Display Modes</h2>
+    <p>Press the <strong>BOOT button</strong> (GPIO 0) to cycle through the modes. The header tabs show which one is active.</p>
+    <div class="modes">
+      <div class="mode">
+        <div class="bar"><span class="on">PLOT</span><span>SENSORS</span><span>STATS</span></div>
+        <div class="body">
+          <h4>Scatter plot</h4>
+          <ul>
+            <li>Stats row: Sensors, Readings, Last, Median</li>
+            <li>Dots stack per PSI (20–50), auto-scaled</li>
+            <li>Shaded 30–36 PSI normal band</li>
+            <li>Newest reading gets a white cap dot for 30 s</li>
+          </ul>
+        </div>
+      </div>
+      <div class="mode">
+        <div class="bar"><span>PLOT</span><span class="on">SENSORS</span><span>STATS</span></div>
+        <div class="body">
+          <h4>Sensor list</h4>
+          <ul>
+            <li>Most recently seen first, 5 rows</li>
+            <li>ID, protocol, detection count</li>
+            <li>PSI (color-coded) + kPa, temperature °F</li>
+            <li>Signal bars, dBm, time since last seen</li>
+          </ul>
+        </div>
+      </div>
+      <div class="mode">
+        <div class="bar"><span>PLOT</span><span>SENSORS</span><span class="on">STATS</span></div>
+        <div class="body">
+          <h4>Statistics</h4>
+          <ul>
+            <li>Uptime, total packets, valid readings</li>
+            <li>Unique sensors, active now</li>
+            <li>Live signal strength (RSSI)</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <h3>Dot colors</h3>
+    <table>
+      <tr><th>Color</th><th>PSI</th><th>Meaning</th></tr>
+      <tr><td><span class="swatch" style="background:var(--green)"></span>Green</td><td>30–36</td><td>Normal passenger-car pressure</td></tr>
+      <tr><td><span class="swatch" style="background:var(--amber)"></span>Amber</td><td>26–29, 37–44</td><td>Slightly off, or light trucks</td></tr>
+      <tr><td><span class="swatch" style="background:var(--red)"></span>Red</td><td>&lt; 26, &gt; 44</td><td>Far off, or heavy trucks / SUVs</td></tr>
+    </table>
+  </section>
+
+  <section id="how">
+    <h2>How It Works</h2>
+    <div class="flow">
+      <div class="node"><b>TPMS sensor</b><small>in tire · 315 MHz broadcast</small></div>
+      <div class="arrow">→</div>
+      <div class="node"><b>CC1101 radio</b><small>2-FSK demodulate · sync 0x001A</small></div>
+      <div class="arrow">→</div>
+      <div class="node"><b>ESP32</b><small>Manchester decode · protocol parse</small></div>
+      <div class="arrow">→</div>
+      <div class="node"><b>Display</b><small>TFT (HSPI) or OLED (I2C)</small></div>
+    </div>
+    <ol>
+      <li><strong>TPMS sensors</strong> broadcast pressure and temperature on 315 MHz using 2-FSK modulation.</li>
+      <li><strong>CC1101</strong> receives and demodulates the signal (sync word <code>0x001A</code>).</li>
+      <li><strong>ESP32</strong> Manchester-decodes the data and extracts sensor ID, pressure, and temperature.</li>
+      <li><strong>Display</strong> shows the data as a scatter plot, sensor list, or statistics.</li>
+    </ol>
+
+    <h3>Supported protocols</h3>
+    <table>
+      <tr><th>Protocol</th><th>Vehicles</th><th>Format</th></tr>
+      <tr><td>Toyota PMV-107J</td><td>Corolla, Prius, RAV4 (2008+)</td><td>28-bit ID, pressure × 2.5 kPa</td></tr>
+      <tr><td>Schrader</td><td>Most OEM vehicles</td><td>32-bit ID, pressure × 2.5 kPa</td></tr>
+      <tr><td>Generic</td><td>Aftermarket sensors</td><td>Various formats</td></tr>
+    </table>
+  </section>
+
+  <section id="specs">
+    <h2>Technical Specs</h2>
+    <div class="grid">
+      <div class="card"><div class="k">Frequency</div><div class="v">315 MHz</div></div>
+      <div class="card"><div class="k">Modulation</div><div class="v">2-FSK</div><p>19.2 kbps</p></div>
+      <div class="card"><div class="k">Bandwidth</div><div class="v">135 kHz</div></div>
+      <div class="card"><div class="k">Sync word</div><div class="v">0x001A</div></div>
+      <div class="card"><div class="k">PSI range</div><div class="v">20–50</div><p>configurable</p></div>
+      <div class="card"><div class="k">Temp range</div><div class="v">-10–60 °C</div></div>
+      <div class="card"><div class="k">RSSI filter</div><div class="v">&gt; -115 dBm</div></div>
+      <div class="card"><div class="k">Display</div><div class="v">480×320</div><p>ILI9488, HSPI</p></div>
+    </div>
+  </section>
+
+  <section id="troubleshooting">
+    <h2>Troubleshooting</h2>
+    <div class="grid">
+      <div class="card">
+        <h4>No sensors detected?</h4>
+        <p>Get within 10–20 feet of real vehicles. Sensors wake up when a car moves, so try having someone drive by. Check the antenna is connected and VCC is 3.3 V, not 5 V.</p>
+      </div>
+      <div class="card">
+        <h4>TFT white or blank?</h4>
+        <p>Build with <code>./deploy.sh</code>: it forces the project's <code>User_Setup.h</code> (ILI9488 on HSPI) even if the shared TFT_eSPI library points at another board. Check backlight on GPIO 22 and SPI pins 14/12/13/15/2/4.</p>
+      </div>
+      <div class="card">
+        <h4>OLED not working?</h4>
+        <p>Check the I2C address (usually <code>0x3C</code>) and SDA (GPIO 4) / SCL (GPIO 22).</p>
+      </div>
+      <div class="card">
+        <h4>Weak signals?</h4>
+        <p>Use a proper 315 MHz antenna, get closer to vehicles, and avoid metal obstructions.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="legal">
+    <h2>Legal Notice</h2>
+    <p>This device is a <strong>passive receiver only</strong>. It does not transmit any signals or interfere with vehicle
+      systems. TPMS sensors broadcast on unlicensed ISM bands. This project is intended for educational purposes and RF experimentation.</p>
+  </section>
+
+  <section id="future">
+    <h2>Future Ideas</h2>
+    <ul class="checklist">
+      <li>SD card logging for long-term data collection</li>
+      <li>WiFi upload to a server/dashboard</li>
+      <li>More protocol support (Continental, Pacific, etc.)</li>
+      <li>Tire position detection (FL, FR, RL, RR)</li>
+      <li>Low pressure alerts</li>
+      <li>Historical graphs</li>
+    </ul>
+  </section>
+
+  <section id="license">
+    <h2>License</h2>
+    <p>MIT License: use it, learn from it, improve it!</p>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">Built with an ESP32, a few dollars of parts, and curiosity about the invisible RF world around us.</div>
+</footer>
+
+</body>
+</html>
