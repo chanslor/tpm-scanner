@@ -2,6 +2,8 @@
 
 **See the invisible RF aura of traffic around you.**
 
+🌐 **Project page:** [chanslor.github.io/tpm-scanner](https://chanslor.github.io/tpm-scanner/)
+
 A passive 315 MHz receiver that detects tire pressure sensor broadcasts from passing vehicles and visualizes them in real-time. Watch tire pressures stack up on a scatter plot as cars drive by during your morning commute!
 
 ![TPMS Scanner - modern UI](new-design.JPG)
