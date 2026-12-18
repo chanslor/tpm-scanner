@@ -425,6 +425,8 @@ and an auto-scaling dot plot (1 dot = 1/2/5/10/20/50 readings) with gridlines an
 shaded normal band (`BAND_PSI_LO`–`BAND_PSI_HI`, 30–36 PSI). The newest reading's
 column gets a white cap dot for 30 s. Only changed values are repainted (no flicker).
 
+![Modern UI](new-design.JPG)
+
 To restore the original look, uncomment in `display.h`:
 ```cpp
 #define UI_STYLE_CLASSIC
@@ -686,6 +688,7 @@ tpm-scanner/
 ├── CLAUDE.md            # This documentation
 ├── WIRING.md            # Detailed wiring guide
 ├── pins-for-CC1101.jpg  # CC1101 pinout reference
+├── new-design.JPG       # Photo of the modern TFT UI
 └── build/               # Compiled output (gitignored)
 ```
 

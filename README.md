@@ -4,8 +4,11 @@
 
 A passive 315 MHz receiver that detects tire pressure sensor broadcasts from passing vehicles and visualizes them in real-time. Watch tire pressures stack up on a scatter plot as cars drive by during your morning commute!
 
+![TPMS Scanner - modern UI](new-design.JPG)
+*Current modern UI: stats row (sensors, readings, last, median), auto-scaling dot plot, and shaded 30-36 PSI normal band*
+
 ![TPMS Scanner with 3.5" TFT Display](larger-display.jpg)
-*Updated build with 3.5" color TFT display (480x320)*
+*Updated build with 3.5" color TFT display (480x320), classic UI*
 
 ![Original TPMS Scanner Project](project.jpg)
 *Original build with 0.96" OLED display*
