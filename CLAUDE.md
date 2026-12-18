@@ -417,6 +417,19 @@ CC1101 Radio (315 MHz, 2-FSK)
 - Most readings cluster around 30-35 PSI (properly inflated passenger cars)
 - Higher readings (42-50 PSI) typically from trucks/SUVs
 
+### UI Style (Modern / Classic)
+
+The TFT uses a **modern** look by default: FreeSans fonts, slim charcoal header with
+mode tabs (PLOT / SENSORS / STATS), a stats row (Sensors, Readings, Last, Median),
+and an auto-scaling dot plot (1 dot = 1/2/5/10/20/50 readings) with gridlines and a
+shaded normal band (`BAND_PSI_LO`–`BAND_PSI_HI`, 30–36 PSI). The newest reading's
+column gets a white cap dot for 30 s. Only changed values are repainted (no flicker).
+
+To restore the original look, uncomment in `display.h`:
+```cpp
+#define UI_STYLE_CLASSIC
+```
+
 ### Histogram Decay
 
 To prevent the scatter plot bars from maxing out during long runs, the histogram uses a **very slow decay** mechanism:

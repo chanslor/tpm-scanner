@@ -68,7 +68,8 @@ struct TPMSSensor {
 
 class TPMSDecoder {
 public:
-  TPMSDecoder() : sensorCount(0), uniqueSensors(0), validPackets(0) {
+  TPMSDecoder() : sensorCount(0), uniqueSensors(0), validPackets(0),
+                  lastPsi(0), lastReadingMs(0), hasLastReading(false) {
     memset(psiHistogram, 0, sizeof(psiHistogram));
   }
 
@@ -238,6 +239,11 @@ public:
     unsigned long now = millis();
     float psi = pressure_kpa * 0.145038;
 
+    // Remember the most recent reading (shown as "LAST" on the display)
+    lastPsi = psi;
+    lastReadingMs = now;
+    hasLastReading = true;
+
     // Update histogram for scatter plot (clamp to PSI_MIN-PSI_MAX range)
     int psiBin = constrain((int)psi - PSI_MIN, 0, PSI_BINS - 1);
     if (psiHistogram[psiBin] < 255) {  // Prevent overflow
@@ -335,6 +341,9 @@ public:
   uint16_t getUniqueSensors() const { return uniqueSensors; }
   unsigned long getValidPackets() const { return validPackets; }
   uint8_t* getHistogram() { return psiHistogram; }
+  bool hasLast() const { return hasLastReading; }
+  float getLastPsi() const { return lastPsi; }
+  unsigned long getLastReadingMs() const { return lastReadingMs; }
 
 private:
   TPMSSensor sensors[MAX_TRACKED_SENSORS];
@@ -342,6 +351,9 @@ private:
   uint16_t uniqueSensors;
   unsigned long validPackets;
   uint8_t psiHistogram[PSI_BINS];
+  float lastPsi;
+  unsigned long lastReadingMs;
+  bool hasLastReading;
 };
 
 #endif // TPMS_DECODERS_H

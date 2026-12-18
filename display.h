@@ -61,6 +61,49 @@
 #define COLOR_FREQ_315      0x07FF    // Cyan - 315 MHz
 #define COLOR_NEW_SENSOR    0xFFE0    // Yellow - newly detected
 
+// ----------------------------------------------------------------------------
+// UI style (TFT only)
+//   Default: modern look (FreeSans fonts, dark header, stats row, scaled plot).
+//   Uncomment UI_STYLE_CLASSIC to restore the original look.
+// ----------------------------------------------------------------------------
+// #define UI_STYLE_CLASSIC
+
+// Modern palette (RGB565)
+#define M_BG          0x0000    // Black
+#define M_HEADER_BG   0x1905    // Charcoal
+#define M_GRID        0x2125    // Faint gridlines
+#define M_DIVIDER     0x2966    // Section dividers
+#define M_AXIS        0x6BB0    // Axis + ticks
+#define M_LABEL       0x8CB4    // Grey labels
+#define M_DIM         0x4A69    // Inactive tab text
+#define M_TEXT        0xE75D    // Off-white text
+#define M_ACCENT      0x5DFC    // Sky blue (frequency)
+#define M_BAND        0x0943    // Normal-pressure band fill
+#define M_GREEN       0x4E4F    // Normal pressure
+#define M_AMBER       0xF5A7    // Slightly off
+#define M_RED         0xEACA    // Far off
+
+// Normal tire pressure band (shaded on the plot, green dots)
+#define BAND_PSI_LO   30
+#define BAND_PSI_HI   36
+
+// Modern layout
+#define M_HEADER_H    28
+#define M_STATS_DIV_Y 82        // Divider under the stats row
+#define MP_TOP        84        // Top of plot region
+#define MP_X0         44        // X centre of first PSI bin
+#define MP_X_SPAN     420       // X distance first..last bin centre
+#define MP_YAXIS_X    34        // Y axis line
+#define MP_RIGHT      472       // Right end of X axis
+#define MP_AXIS_Y     272       // X axis line
+#define MP_DOT_H      5         // Dot height
+#define MP_PITCH_Y    7         // Vertical dot pitch (5px dot + 2px gap)
+#define MP_ROWS       26        // Dot rows available
+#define MP_HIGHLIGHT_MS 30000   // Highlight newest reading for 30s
+#define M_LIST_ROWS   5
+#define M_LIST_Y0     58
+#define M_LIST_ROW_H  46
+
 // Display modes
 #define DISPLAY_MODE_SCATTER  0   // PSI scatter plot (default)
 #define DISPLAY_MODE_SENSORS  1   // Sensor list with details
@@ -213,7 +256,10 @@ public:
   // Main draw function
   void draw(TPMSDecoder& decoder, unsigned long totalPackets, unsigned long startTime,
             uint16_t frequency, bool scanning, int8_t currentRSSI) {
-#ifdef USE_TFT_DISPLAY
+#if defined(USE_TFT_DISPLAY) && !defined(UI_STYLE_CLASSIC)
+    drawModern(decoder, totalPackets, startTime, frequency, scanning, currentRSSI);
+
+#elif defined(USE_TFT_DISPLAY)
     // Only do full clear when sensor count changes or on first draw
     bool sensorCountChanged = (decoder.getSensorCount() != lastSensorCount);
 
@@ -295,6 +341,17 @@ public:
 private:
 #ifdef USE_TFT_DISPLAY
   TFT_eSPI tft;
+
+  // Modern UI caches (only repaint what changed -> no flicker)
+  uint8_t m_dots[PSI_BINS];
+  int m_hlBin;
+  int m_scale;
+  bool m_waiting;
+  String m_tile[6];
+  String m_row[M_LIST_ROWS];
+  String m_uptime;
+  String m_footer;
+  int m_listCount;
 #endif
 
 #ifdef USE_OLED_DISPLAY
@@ -709,6 +766,426 @@ private:
     else if (currentRSSI > -95) tft.setTextColor(TFT_YELLOW, COLOR_BG);
     else tft.setTextColor(TFT_RED, COLOR_BG);
     tft.drawString(String(currentRSSI) + " dBm", 200, yPos);
+  }
+
+  // ==========================================================================
+  // MODERN UI (default) - see UI_STYLE_CLASSIC to switch back
+  // ==========================================================================
+
+  int binX(int bin) { return MP_X0 + (bin * MP_X_SPAN) / (PSI_BINS - 1); }
+  int rowTop(int r) { return MP_AXIS_Y - 1 - MP_DOT_H - r * MP_PITCH_Y; }
+
+  void mFont2(uint16_t fg, uint16_t bg) {
+    tft.setTextFont(2); tft.setTextSize(1); tft.setTextColor(fg, bg); tft.setTextPadding(0);
+  }
+  void mFree(const GFXfont* f, uint16_t fg) {
+    tft.setFreeFont(f); tft.setTextSize(1); tft.setTextColor(fg); tft.setTextPadding(0);
+  }
+
+  uint16_t mPsiColor(float psi) {
+    int p = (int)psi;
+    if (p >= BAND_PSI_LO && p <= BAND_PSI_HI) return M_GREEN;
+    if (p >= BAND_PSI_LO - 4 && p <= BAND_PSI_HI + 8) return M_AMBER;
+    return M_RED;
+  }
+
+  String mUptime(unsigned long ms) {
+    unsigned long s = ms / 1000, m = s / 60, h = m / 60;
+    char buf[20];
+    if (h > 0)      sprintf(buf, "%luh %02lum", h, m % 60);
+    else if (m > 0) sprintf(buf, "%lum %02lus", m, s % 60);
+    else            sprintf(buf, "%lus", s);
+    return String(buf);
+  }
+
+  String mAge(unsigned long ms) {
+    unsigned long s = ms / 1000;
+    char buf[16];
+    if (s < 5)         return String("now");
+    else if (s < 60)   sprintf(buf, "%lus ago", s);
+    else               sprintf(buf, "%lum ago", s / 60);
+    return String(buf);
+  }
+
+  void mResetCaches() {
+    memset(m_dots, 0xFF, sizeof(m_dots));
+    m_hlBin = -2;
+    m_scale = 0;
+    m_waiting = false;
+    for (int i = 0; i < 6; i++) m_tile[i] = "";
+    for (int i = 0; i < M_LIST_ROWS; i++) m_row[i] = "";
+    m_uptime = "";
+    m_footer = "";
+    m_listCount = -1;
+  }
+
+  void drawModern(TPMSDecoder& decoder, unsigned long totalPackets, unsigned long startTime,
+                  uint16_t frequency, bool scanning, int8_t currentRSSI) {
+    bool full = needsFullRedraw;
+    needsFullRedraw = false;
+    if (full) {
+      tft.fillScreen(M_BG);
+      mResetCaches();
+      mDrawHeaderStatic(frequency);
+    }
+    mDrawHeader(startTime, scanning);
+
+    switch (displayMode) {
+      case DISPLAY_MODE_SCATTER: mDrawScatter(decoder, full); break;
+      case DISPLAY_MODE_SENSORS: mDrawSensorList(decoder, full); break;
+      case DISPLAY_MODE_STATS:   mDrawStats(decoder, totalPackets, startTime, currentRSSI, full); break;
+    }
+  }
+
+  // --- Header ---------------------------------------------------------------
+
+  void mDrawHeaderStatic(uint16_t frequency) {
+    tft.fillRect(0, 0, SCREEN_WIDTH, M_HEADER_H, M_HEADER_BG);
+
+    mFree(&FreeSansBold9pt7b, M_TEXT);
+    tft.setTextDatum(ML_DATUM);
+    tft.drawString("TPMS Scanner", 12, M_HEADER_H / 2);
+
+    char buf[16];
+    sprintf(buf, "%d MHz", frequency);
+    mFont2(M_ACCENT, M_HEADER_BG);
+    tft.setTextDatum(ML_DATUM);
+    tft.drawString(buf, 156, M_HEADER_H / 2);
+
+    // Mode tabs (BOOT button cycles)
+    const char* tabs[] = {"PLOT", "SENSORS", "STATS"};
+    int x = 240;
+    for (int i = 0; i < DISPLAY_MODE_COUNT; i++) {
+      mFont2(i == displayMode ? M_TEXT : M_DIM, M_HEADER_BG);
+      tft.drawString(tabs[i], x, M_HEADER_H / 2);
+      int w = tft.textWidth(tabs[i]);
+      if (i == displayMode) tft.drawFastHLine(x, M_HEADER_H - 4, w, M_ACCENT);
+      x += w + 14;
+    }
+  }
+
+  void mDrawHeader(unsigned long startTime, bool scanning) {
+    // Receiving indicator (blinks while scanning)
+    static unsigned long lastBlink = 0;
+    static bool blinkOn = false;
+    if (millis() - lastBlink > 500) { blinkOn = !blinkOn; lastBlink = millis(); }
+    tft.fillCircle(146, M_HEADER_H / 2, 4, (scanning && blinkOn) ? M_GREEN : M_HEADER_BG);
+
+    String up = mUptime(millis() - startTime);
+    if (up != m_uptime) {
+      m_uptime = up;
+      mFont2(M_LABEL, M_HEADER_BG);
+      tft.setTextDatum(MR_DATUM);
+      tft.setTextPadding(70);
+      tft.drawString(up, SCREEN_WIDTH - 12, M_HEADER_H / 2);
+      tft.setTextPadding(0);
+    }
+  }
+
+  // Label + big value (+ small unit). Repaints the value only when it changes.
+  void mTile(int i, int x, int yLabel, const char* label, const String& value,
+             const char* unit, uint16_t color, bool full, const GFXfont* font, int w, int h) {
+    if (full) {
+      mFont2(M_LABEL, M_BG);
+      tft.setTextDatum(TL_DATUM);
+      tft.drawString(label, x, yLabel);
+    }
+    String key = value + "|" + unit + "|" + String(color);
+    if (!full && key == m_tile[i]) return;
+    m_tile[i] = key;
+
+    int vy = yLabel + 20;
+    tft.fillRect(x, vy - 2, w, h, M_BG);
+    mFree(font, color);
+    tft.setTextDatum(TL_DATUM);
+    tft.drawString(value, x, vy);
+    int vw = tft.textWidth(value);
+    if (unit[0]) {
+      mFont2(M_LABEL, M_BG);
+      tft.setTextDatum(BL_DATUM);
+      tft.drawString(unit, x + vw + 5, vy + h - 8);
+    }
+  }
+
+  // --- Scatter plot ---------------------------------------------------------
+
+  void mDrawPlotChrome() {
+    int pitch = MP_X_SPAN / (PSI_BINS - 1);
+    int top = rowTop(MP_ROWS - 1) - 2;
+
+    // Normal-pressure band
+    int bx1 = binX(BAND_PSI_LO - PSI_MIN) - pitch / 2;
+    int bx2 = binX(BAND_PSI_HI - PSI_MIN) + pitch / 2;
+    tft.fillRect(bx1, top, bx2 - bx1, MP_AXIS_Y - top, M_BAND);
+
+    // Gridlines every 5 dot-rows (in the gaps between dots)
+    for (int k = 5; k <= MP_ROWS; k += 5) {
+      tft.drawFastHLine(MP_YAXIS_X + 1, rowTop(k - 1) - 1, MP_RIGHT - MP_YAXIS_X, M_GRID);
+    }
+
+    // Axes
+    tft.drawFastVLine(MP_YAXIS_X, top, MP_AXIS_Y - top + 1, M_AXIS);
+    tft.drawFastHLine(MP_YAXIS_X, MP_AXIS_Y, MP_RIGHT - MP_YAXIS_X + 1, M_AXIS);
+
+    // Ticks: 1 PSI short, 5 PSI medium, 10 PSI long
+    for (int psi = PSI_MIN; psi <= PSI_MAX; psi++) {
+      int len = (psi % 10 == 0) ? 7 : (psi % 5 == 0) ? 5 : 3;
+      tft.drawFastVLine(binX(psi - PSI_MIN), MP_AXIS_Y + 1, len, M_AXIS);
+    }
+
+    // X labels
+    mFree(&FreeSans9pt7b, M_TEXT);
+    tft.setTextDatum(TC_DATUM);
+    for (int psi = PSI_MIN; psi <= PSI_MAX; psi += 10) {
+      tft.drawString(String(psi), binX(psi - PSI_MIN), MP_AXIS_Y + 12);
+    }
+    mFont2(M_LABEL, M_BG);
+    tft.setTextDatum(TC_DATUM);
+    tft.drawString("psi", MP_X0 + MP_X_SPAN / 2, MP_AXIS_Y + 30);
+
+    // Force dots + Y labels to repaint
+    memset(m_dots, 0xFF, sizeof(m_dots));
+    m_hlBin = -2;
+    m_scale = 0;
+  }
+
+  void mDrawYLabels() {
+    tft.fillRect(0, MP_TOP, MP_YAXIS_X - 1, MP_AXIS_Y - MP_TOP, M_BG);
+    mFont2(M_LABEL, M_BG);
+    tft.setTextDatum(MR_DATUM);
+    for (int k = 5; k <= MP_ROWS; k += 5) {
+      tft.drawString(String(k * m_scale), MP_YAXIS_X - 4, rowTop(k - 1) - 1);
+    }
+    tft.setTextDatum(TR_DATUM);
+    tft.setTextPadding(150);
+    tft.drawString(m_scale == 1 ? "1 dot = 1 reading" : ("1 dot = " + String(m_scale) + " readings"),
+                   MP_RIGHT, MP_AXIS_Y + 30);
+    tft.setTextPadding(0);
+  }
+
+  void mDrawScatter(TPMSDecoder& decoder, bool full) {
+    uint8_t* hist = decoder.getHistogram();
+
+    // --- Stats row ---
+    int total = 0, maxC = 0;
+    for (int b = 0; b < PSI_BINS; b++) { total += hist[b]; if (hist[b] > maxC) maxC = hist[b]; }
+
+    String median = "--";
+    if (total > 0) {
+      int cum = 0;
+      for (int b = 0; b < PSI_BINS; b++) {
+        cum += hist[b];
+        if (cum * 2 >= total) { median = String(PSI_MIN + b); break; }
+      }
+    }
+    String last = "--";
+    uint16_t lastColor = M_TEXT;
+    if (decoder.hasLast()) {
+      last = String(decoder.getLastPsi(), 1);
+      lastColor = mPsiColor(decoder.getLastPsi());
+    }
+
+    mTile(0, 12,  32, "SENSORS",  String(decoder.getUniqueSensors()), "", M_TEXT, full, &FreeSansBold12pt7b, 112, 30);
+    mTile(1, 126, 32, "READINGS", String(decoder.getValidPackets()),  "", M_TEXT, full, &FreeSansBold12pt7b, 112, 30);
+    mTile(2, 240, 32, "LAST",     last,   last == "--" ? "" : "psi", lastColor, full, &FreeSansBold12pt7b, 112, 30);
+    mTile(3, 354, 32, "MEDIAN",   median, median == "--" ? "" : "psi", M_TEXT, full, &FreeSansBold12pt7b, 112, 30);
+    if (full) tft.drawFastHLine(12, M_STATS_DIV_Y, SCREEN_WIDTH - 24, M_DIVIDER);
+
+    // --- Plot ---
+    if (full) mDrawPlotChrome();
+
+    if (decoder.getValidPackets() == 0) {
+      if (!m_waiting) {
+        mFree(&FreeSans9pt7b, M_LABEL);
+        tft.setTextDatum(MC_DATUM);
+        tft.drawString("Listening for tire sensors...", MP_X0 + MP_X_SPAN / 2, 170);
+        m_waiting = true;
+      }
+      return;
+    }
+    if (m_waiting) {
+      tft.fillRect(0, MP_TOP, SCREEN_WIDTH, SCREEN_HEIGHT - MP_TOP, M_BG);
+      mDrawPlotChrome();
+      m_waiting = false;
+    }
+
+    // Auto scale: readings per dot so the tallest column fits
+    const int steps[] = {1, 2, 5, 10, 20, 50};
+    int scale = 50;
+    for (int i = 0; i < 6; i++) {
+      if ((maxC + steps[i] - 1) / steps[i] <= MP_ROWS) { scale = steps[i]; break; }
+    }
+    if (scale != m_scale) {
+      m_scale = scale;
+      memset(m_dots, 0xFF, sizeof(m_dots));
+      mDrawYLabels();
+    }
+
+    // Newest reading gets a white cap dot for a while
+    int hl = -1;
+    if (decoder.hasLast() && millis() - decoder.getLastReadingMs() < MP_HIGHLIGHT_MS) {
+      hl = constrain((int)decoder.getLastPsi() - PSI_MIN, 0, PSI_BINS - 1);
+    }
+
+    int pitch = MP_X_SPAN / (PSI_BINS - 1);
+    int dotW = min(8, pitch - 3);
+    for (int b = 0; b < PSI_BINS; b++) {
+      int dots = hist[b] ? min((hist[b] + scale - 1) / scale, MP_ROWS) : 0;
+      bool hlChanged = (b == hl) != (b == m_hlBin);
+      if (dots == m_dots[b] && !hlChanged) continue;
+      m_dots[b] = dots;
+
+      int psi = PSI_MIN + b;
+      uint16_t color = mPsiColor(psi);
+      uint16_t empty = (psi >= BAND_PSI_LO && psi <= BAND_PSI_HI) ? M_BAND : M_BG;
+      int x = binX(b) - dotW / 2;
+      for (int r = 0; r < MP_ROWS; r++) {
+        uint16_t c = empty;
+        if (r < dots) c = (b == hl && r == dots - 1) ? M_TEXT : color;
+        tft.fillRect(x, rowTop(r), dotW, MP_DOT_H, c);
+      }
+    }
+    m_hlBin = hl;
+  }
+
+  // --- Sensor list ----------------------------------------------------------
+
+  void mDrawSensorList(TPMSDecoder& decoder, bool full) {
+    int n = decoder.getSensorCount();
+    if (!full && n != m_listCount) {
+      tft.fillRect(0, M_HEADER_H, SCREEN_WIDTH, SCREEN_HEIGHT - M_HEADER_H, M_BG);
+      full = true;
+    }
+    m_listCount = n;
+
+    if (full) {
+      for (int i = 0; i < M_LIST_ROWS; i++) m_row[i] = "";
+      m_footer = "";
+      if (n == 0) {
+        mFree(&FreeSans9pt7b, M_LABEL);
+        tft.setTextDatum(MC_DATUM);
+        tft.drawString("Listening for tire sensors...", SCREEN_WIDTH / 2, 170);
+        return;
+      }
+      mFont2(M_LABEL, M_BG);
+      tft.setTextDatum(TL_DATUM);
+      tft.drawString("SENSOR", 30, 33);
+      tft.drawString("PRESSURE", 190, 33);
+      tft.drawString("TEMP", 300, 33);
+      tft.drawString("SIGNAL", 370, 33);
+      tft.setTextDatum(TR_DATUM);
+      tft.drawString("SEEN", SCREEN_WIDTH - 12, 33);
+      tft.drawFastHLine(12, 52, SCREEN_WIDTH - 24, M_DIVIDER);
+    }
+    if (n == 0) return;
+
+    // Most recently seen first
+    TPMSSensor* s = decoder.getSensors();
+    int idx[MAX_TRACKED_SENSORS];
+    for (int i = 0; i < n; i++) idx[i] = i;
+    for (int i = 1; i < n; i++) {
+      int k = idx[i], j = i - 1;
+      while (j >= 0 && s[idx[j]].lastSeen < s[k].lastSeen) { idx[j + 1] = idx[j]; j--; }
+      idx[j + 1] = k;
+    }
+
+    int vis = min(n, M_LIST_ROWS);
+    for (int i = 0; i < vis; i++) mDrawSensorRowM(i, s[idx[i]]);
+
+    char buf[48];
+    if (n > M_LIST_ROWS) sprintf(buf, "+%d more  (%d active)", n - M_LIST_ROWS, n);
+    else sprintf(buf, "%d active sensor%s", n, n == 1 ? "" : "s");
+    if (m_footer != buf) {
+      m_footer = buf;
+      mFont2(M_LABEL, M_BG);
+      tft.setTextDatum(TL_DATUM);
+      tft.setTextPadding(300);
+      tft.drawString(buf, 12, 298);
+      tft.setTextPadding(0);
+    }
+  }
+
+  void mDrawSensorRowM(int i, TPMSSensor& s) {
+    String age = mAge(millis() - s.lastSeen);
+    char key[96];
+    snprintf(key, sizeof(key), "%08X|%.1f|%.0f|%d|%s|%d|%lu|%s", s.id, s.pressure_psi,
+             s.temperature_c, s.rssi, age.c_str(), s.isNew, (unsigned long)s.detectionCount,
+             s.protocol.c_str());
+    if (m_row[i] == key) return;
+    m_row[i] = key;
+
+    int y = M_LIST_Y0 + i * M_LIST_ROW_H;
+    char buf[32];
+    tft.fillRect(0, y, SCREEN_WIDTH, M_LIST_ROW_H - 1, M_BG);
+    if (i < M_LIST_ROWS - 1) tft.drawFastHLine(12, y + M_LIST_ROW_H - 1, SCREEN_WIDTH - 24, M_GRID);
+
+    if (s.isNew) tft.fillCircle(18, y + 13, 4, M_AMBER);
+
+    // ID + protocol
+    sprintf(buf, "%08X", s.id);
+    mFree(&FreeSansBold9pt7b, M_TEXT);
+    tft.setTextDatum(TL_DATUM);
+    tft.drawString(buf, 30, y + 5);
+    sprintf(buf, "%s  x%lu", s.protocol.c_str(), (unsigned long)s.detectionCount);
+    mFont2(M_LABEL, M_BG);
+    tft.drawString(buf, 30, y + 24);
+
+    // Pressure
+    sprintf(buf, "%.1f", s.pressure_psi);
+    mFree(&FreeSansBold12pt7b, mPsiColor(s.pressure_psi));
+    tft.drawString(buf, 190, y + 3);
+    int w = tft.textWidth(buf);
+    mFont2(M_LABEL, M_BG);
+    tft.drawString("psi", 190 + w + 4, y + 7);
+    sprintf(buf, "%.0f kPa", s.pressure_kpa);
+    tft.drawString(buf, 190, y + 26);
+
+    // Temperature (F)
+    sprintf(buf, "%.0fF", s.temperature_c * 9.0 / 5.0 + 32.0);
+    mFree(&FreeSans9pt7b, s.temperature_c > 60 ? M_RED : M_TEXT);
+    tft.drawString(buf, 300, y + 7);
+
+    // Signal bars + dBm
+    int bars = (s.rssi >= -50) ? 5 : (s.rssi >= -60) ? 4 : (s.rssi >= -70) ? 3 :
+               (s.rssi >= -80) ? 2 : (s.rssi >= -90) ? 1 : 0;
+    uint16_t barColor = bars >= 4 ? M_GREEN : bars >= 2 ? M_AMBER : M_RED;
+    for (int b = 0; b < 5; b++) {
+      int bh = 4 + b * 3;
+      tft.fillRect(370 + b * 7, y + 20 - bh, 5, bh, b < bars ? barColor : M_DIVIDER);
+    }
+    sprintf(buf, "%d dBm", s.rssi);
+    mFont2(M_LABEL, M_BG);
+    tft.drawString(buf, 370, y + 26);
+
+    // Age
+    tft.setTextDatum(TR_DATUM);
+    tft.drawString(age, SCREEN_WIDTH - 12, y + 7);
+  }
+
+  // --- Statistics -----------------------------------------------------------
+
+  void mDrawStats(TPMSDecoder& decoder, unsigned long totalPackets, unsigned long startTime,
+                  int8_t currentRSSI, bool full) {
+    const int col[3] = {12, 168, 324};
+    const int row[2] = {44, 144};
+    uint16_t rssiColor = currentRSSI > -80 ? M_GREEN : currentRSSI > -95 ? M_AMBER : M_RED;
+
+    mTile(0, col[0], row[0], "UPTIME",         mUptime(millis() - startTime),      "", M_TEXT, full, &FreeSansBold18pt7b, 150, 44);
+    mTile(1, col[1], row[0], "PACKETS",        String(totalPackets),               "", M_TEXT, full, &FreeSansBold18pt7b, 150, 44);
+    mTile(2, col[2], row[0], "READINGS",       String(decoder.getValidPackets()),  "", M_TEXT, full, &FreeSansBold18pt7b, 150, 44);
+    mTile(3, col[0], row[1], "UNIQUE SENSORS", String(decoder.getUniqueSensors()), "", M_TEXT, full, &FreeSansBold18pt7b, 150, 44);
+    mTile(4, col[1], row[1], "ACTIVE NOW",     String(decoder.getSensorCount()),   "", M_TEXT, full, &FreeSansBold18pt7b, 150, 44);
+    mTile(5, col[2], row[1], "SIGNAL",         String(currentRSSI),             "dBm", rssiColor, full, &FreeSansBold18pt7b, 150, 44);
+
+    if (full) {
+      tft.drawFastHLine(12, 128, SCREEN_WIDTH - 24, M_GRID);
+      tft.drawFastHLine(12, 270, SCREEN_WIDTH - 24, M_DIVIDER);
+      char buf[64];
+      sprintf(buf, "315 MHz  |  2-FSK  |  19.2 kbps  |  normal band %d-%d psi", BAND_PSI_LO, BAND_PSI_HI);
+      mFont2(M_LABEL, M_BG);
+      tft.setTextDatum(TL_DATUM);
+      tft.drawString(buf, 12, 284);
+    }
   }
 #endif  // USE_TFT_DISPLAY
 
